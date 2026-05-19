@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Gift Cards</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para íconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Librería para usar la cámara y leer QR -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen pb-10">
+
+    <!-- BARRA DE NAVEGACIÓN -->
+    <nav class="bg-indigo-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-2 text-xl font-bold tracking-wide">
+                    <i class="fa-solid fa-gift"></i>
+                    <span class="hidden sm:inline">GiftCard Pro</span>
+                </div>
+                <div class="flex space-x-2">
+                    <button onclick="switchView('dashboard')" id="btn-dashboard" class="bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-table-columns sm:mr-2"></i><span class="hidden sm:inline">Panel</span>
+                    </button>
+                    <button onclick="switchView('scanner')" id="btn-scanner" class="text-indigo-100 hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-camera sm:mr-2"></i><span class="hidden sm:inline">Escanear</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- VISTA 1: DASHBOARD (PANEL DE CONTROL) -->
+    <main id="view-dashboard" class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 block">
+        <!-- Estadísticas -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase tracking-wider">Total Creadas</p>
+                    <p id="stat-total" class="text-2xl font-bold">0</p>
+                </div>
+                <div class="bg-indigo-100 p-3 rounded-full text-indigo-600"><i class="fa-solid fa-credit-card text-lg"></i></div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase tracking-wider">Activas (Listas)</p>
+                    <p id="stat-active" class="text-2xl font-bold text-emerald-600">0</p>
+                </div>
+                <div class="bg-emerald-100 p-3 rounded-full text-emerald-600"><i class="fa-solid fa-check-circle text-lg"></i></div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase tracking-wider">Valor Activo</p>
+                    <p id="stat-value" class="text-2xl font-bold text-blue-600">$0</p>
+                </div>
+                <div class="bg-blue-100 p-3 rounded-full text-blue-600"><i class="fa-solid fa-dollar-sign text-lg px-1"></i></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Formulario de Generación -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h2 class="text-lg font-semibold mb-4 text-gray-800"><i class="fa-solid fa-plus text-indigo-500 mr-2"></i>Generar Códigos</h2>
+                    <form onsubmit="generateCards(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Valor ($)</label>
+                            <input type="number" id="input-value" value="25" min="1" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
+                            <input type="number" id="input-qty" value="1" min="1" max="100" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 text-white font-medium py-2.5 rounded-lg hover:bg-indigo-700 transition-colors">
+                            Generar Tarjetas
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tabla de Base de Datos -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                        <h2 class="text-lg font-semibold text-gray-800">Base de Datos</h2>
+                        <button onclick="clearDatabase()" class="text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded border border-red-200 hover:bg-red-50"><i class="fa-solid fa-trash mr-1"></i>Borrar BD</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-white text-gray-400 text-xs uppercase border-b">
+                                <tr>
+                                    <th class="p-3">Código</th>
+                                    <th class="p-3">Valor</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3 text-center">QR</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body" class="divide-y divide-gray-100 bg-white">
+                                <!-- Filas JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- VISTA 2: LECTOR DE CÁMARA -->
+    <main id="view-scanner" class="max-w-md mx-auto mt-6 p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+            <div class="bg-indigo-600 p-4 text-center text-white">
+                <i class="fa-solid fa-camera-retro text-3xl mb-2"></i>
+                <h2 class="text-xl font-bold">Escáner de Tarjetas</h2>
+                <p class="text-indigo-200 text-sm">Apunta la cámara al código QR</p>
+            </div>
+            
+            <div class="p-4">
+                <!-- Contenedor donde se dibuja la cámara -->
+                <div id="reader" class="w-full rounded-lg overflow-hidden border-2 border-dashed border-gray-300"></div>
+                
+                <!-- Mensaje de Resultado -->
+                <div id="scanner-result" class="mt-4 p-4 rounded-xl hidden text-center transition-all">
+                    <i id="result-icon" class="text-4xl mb-2 block"></i>
+                    <h3 id="result-title" class="font-bold text-lg mb-1"></h3>
+                    <p id="result-message" class="text-sm"></p>
+                </div>
+
+                <div class="mt-6 border-t pt-4">
+                    <p class="text-xs text-gray-400 text-center mb-2">¿Problemas con la cámara? Ingresa manual:</p>
+                    <form onsubmit="manualRedeem(event)" class="flex gap-2">
+                        <input type="text" id="manual-input" placeholder="GC-XXXX-XXXX" class="w-full px-3 py-2 border rounded-lg uppercase text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <button type="submit" class="bg-gray-800 text-white px-4 py-2 rounded-lg font-medium">Canjear</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL DEL CÓDIGO QR -->
+    <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+            <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
+                <h3 class="font-semibold text-gray-800"><i class="fa-solid fa-qrcode mr-2"></i>Código Generado</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-8 flex flex-col items-center">
+                <!-- Mostramos el QR grande para que pueda ser escaneado por otro teléfono -->
+                <img id="qr-image" src="" alt="QR" class="w-56 h-56 mb-6 border-4 border-white shadow-sm rounded-lg">
+                <p id="qr-code-text" class="font-mono font-bold text-xl bg-gray-100 py-2 px-6 rounded-lg tracking-widest mb-2 text-center w-full"></p>
+                <p id="qr-value-text" class="text-emerald-600 font-bold text-lg mb-6"></p>
+                
+                <p class="text-sm text-gray-500 text-center">Muestra este código al cliente o escanéalo con otro dispositivo.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('giftcards')) || [];
+        let html5QrcodeScanner = null;
+        let isProcessingScan = false;
+
+        // 1. NAVEGACIÓN Y CONTROL DE CÁMARA
+        function switchView(view) {
+            document.getElementById('view-dashboard').style.display = view === 'dashboard' ? 'block' : 'none';
+            document.getElementById('view-scanner').style.display = view === 'scanner' ? 'block' : 'none';
+            
+            if(view === 'dashboard') {
+                document.getElementById('btn-dashboard').className = "bg-indigo-800 text-white px-3 py-2 rounded-md text-sm font-medium";
+                document.getElementById('btn-scanner').className = "text-indigo-100 hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium";
+                renderDashboard();
+                stopScanner(); // Apagar cámara si volvemos al panel
+            } else {
+                document.getElementById('btn-dashboard').className = "text-indigo-100 hover:bg-indigo-500 px-3 py-2 rounded-md text-sm font-medium";
+                document.getElementById('btn-scanner').className = "bg-indigo-800 text-white px-3 py-2 rounded-md text-sm font-medium";
+                document.getElementById('scanner-result').classList.add('hidden');
+                startScanner(); // Encender cámara
+            }
+        }
+
+        // 2. LÓGICA DE LA CÁMARA (LIBRERÍA)
+        function startScanner() {
+            if (!html5QrcodeScanner) {
+                // Configuramos el escáner para que use la cámara trasera por defecto
+                html5QrcodeScanner = new Html5QrcodeScanner(
+                    "reader", { fps: 10, qrbox: {width: 250, height: 250}, aspectRatio: 1.0 }
+                );
+                html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+            }
+        }
+
+        function stopScanner() {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.clear().catch(error => console.error("Fallo al apagar cámara", error));
+                html5QrcodeScanner = null;
+                document.getElementById('reader').innerHTML = '';
+            }
+        }
+
+        // Lo que pasa cuando la cámara detecta un QR
+        function onScanSuccess(decodedText, decodedResult) {
+            if (isProcessingScan) return; // Evitar que lea el mismo código 20 veces por segundo
+            
+            isProcessingScan = true;
+            processRedemption(decodedText);
+            
+            // Esperar 3 segundos antes de permitir otro escaneo
+            setTimeout(() => { isProcessingScan = false; }, 3000);
+        }
+
+        function onScanFailure(error) {
+            // Ignorar errores continuos de "no se detecta QR"
+        }
+
+        // 3. LÓGICA DE CANJE (Compartida entre cámara y manual)
+        function processRedemption(code) {
+            const cleanCode = code.trim().toUpperCase();
+            const cardIndex = db.findIndex(c => c.code === cleanCode);
+            const resultBox = document.getElementById('scanner-result');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const msg = document.getElementById('result-message');
+
+            resultBox.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-red-100', 'text-red-800', 'bg-yellow-100', 'text-yellow-800');
+
+            if (cardIndex === -1) {
+                // Código no existe
+                resultBox.classList.add('bg-red-100', 'text-red-800');
+                icon.className = "fa-solid fa-circle-xmark text-red-600 text-4xl mb-2 block";
+                title.innerText = "Código Inválido";
+                msg.innerText = "Esta tarjeta no existe en la base de datos.";
+            } else if (db[cardIndex].status === 'Usada') {
+                // Código ya usado
+                resultBox.classList.add('bg-yellow-100', 'text-yellow-800');
+                icon.className = "fa-solid fa-triangle-exclamation text-yellow-600 text-4xl mb-2 block";
+                title.innerText = "Tarjeta Ya Usada";
+                msg.innerText = `Esta tarjeta de $${db[cardIndex].value} ya fue canjeada anteriormente.`;
+            } else {
+                // ¡Éxito!
+                db[cardIndex].status = 'Usada';
+                saveData();
+                resultBox.classList.add('bg-emerald-100', 'text-emerald-800');
+                icon.className = "fa-solid fa-circle-check text-emerald-600 text-5xl mb-2 block animate-bounce";
+                title.innerText = "¡Pago Aprobado!";
+                msg.innerText = `Se ha canjeado la tarjeta por valor de $${db[cardIndex].value}`;
+            }
+            
+            // Reproducir un sonido corto si lo deseas en el futuro
+            if(window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(200); // Hace vibrar el teléfono
+            }
+        }
+
+        function manualRedeem(e) {
+            e.preventDefault();
+            const input = document.getElementById('manual-input');
+            if(input.value) {
+                processRedemption(input.value);
+                input.value = '';
+            }
+        }
+
+        // 4. GENERACIÓN DE CÓDIGOS Y PANEL
+        function createCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let code = 'GC-';
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 4; j++) { code += chars.charAt(Math.floor(Math.random() * chars.length)); }
+                if (i < 2) code += '-';
+            }
+            return code;
+        }
+
+        function generateCards(e) {
+            e.preventDefault();
+            const value = parseInt(document.getElementById('input-value').value);
+            const qty = parseInt(document.getElementById('input-qty').value);
+            for (let i = 0; i < qty; i++) {
+                db.unshift({ code: createCode(), value: value, status: 'Activa', date: new Date().toLocaleDateString() });
+            }
+            saveData();
+            renderDashboard();
+            alert(`¡${qty} tarjeta(s) generada(s) con éxito!`);
+        }
+
+        function renderDashboard() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+            let activeCount = 0; let activeValue = 0;
+
+            db.forEach(card => {
+                if (card.status === 'Activa') { activeCount++; activeValue += card.value; }
+                const statusBadge = card.status === 'Activa' 
+                    ? `<span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded text-xs font-bold">ACTIVA</span>`
+                    : `<span class="bg-gray-200 text-gray-500 px-2 py-1 rounded text-xs font-bold">USADA</span>`;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50 border-b border-gray-50">
+                        <td class="p-3 font-mono text-xs sm:text-sm font-medium text-gray-900">${card.code}</td>
+                        <td class="p-3 font-bold text-gray-700">$${card.value}</td>
+                        <td class="p-3">${statusBadge}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="openModal('${card.code}', ${card.value})" class="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg">
+                                <i class="fa-solid fa-qrcode"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('stat-total').innerText = db.length;
+            document.getElementById('stat-active').innerText = activeCount;
+            document.getElementById('stat-value').innerText = '$' + activeValue;
+        }
+
+        function openModal(code, value) {
+            document.getElementById('qr-image').src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${code}&margin=10`;
+            document.getElementById('qr-code-text').innerText = code;
+            document.getElementById('qr-value-text').innerText = `Valor: $${value}`;
+            document.getElementById('qr-modal').classList.remove('hidden');
+            document.getElementById('qr-modal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('qr-modal').classList.add('hidden');
+            document.getElementById('qr-modal').classList.remove('flex');
+        }
+
+        function saveData() { localStorage.setItem('giftcards', JSON.stringify(db)); }
+        function clearDatabase() { if(confirm("¿Borrar TODOS los códigos?")) { db = []; saveData(); renderDashboard(); } }
+
+        // Iniciar
+        renderDashboard();
+    </script>
+</body>
+</html>
